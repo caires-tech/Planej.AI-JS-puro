@@ -3,6 +3,7 @@
    ========================================================================== */
 :root,
 [data-theme='light'] {
+  --color-scheme: light;
   --background: #f8fafc;
   --foreground: #0f1729;
   --primary: #925cf0;
@@ -19,6 +20,7 @@
 }
 
 [data-theme='dark'] {
+  --color-scheme: dark;
   --background: #0f0d16;
   --foreground: #fcfcfe;
   --primary: #925cf0;
@@ -260,6 +262,49 @@ body {
 /* ==========================================================================
    PROGRESS BAR & FORM STEP
    ========================================================================== */
+
+/* Esconde as setas nativas do input number */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type='number'] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Setas personalizadas no padrão da barra de rolagem */
+.number-stepper {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-right: 0.4rem;
+}
+
+.stepper-btn {
+  background: transparent;
+  border: none;
+  color: var(--muted-primary);
+  cursor: pointer;
+  padding: 1px 4px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  transition: color 0.15s ease, transform 0.1s ease;
+}
+
+.stepper-btn:hover {
+  color: var(--primary);
+}
+
+.stepper-btn:active {
+  transform: scale(0.9);
+}
+
 .progress-wrapper {
   margin-bottom: 1rem;
 }

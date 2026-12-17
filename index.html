@@ -115,6 +115,14 @@
               autocomplete="off"
               required
             />
+            <div id="numberStepper" class="number-stepper hidden">
+              <button type="button" id="btnStepInc" class="stepper-btn" aria-label="Aumentar meses">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 6l-8 10h16z"/></svg>
+              </button>
+              <button type="button" id="btnStepDec" class="stepper-btn" aria-label="Diminuir meses">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18l8-10H4z"/></svg>
+              </button>
+            </div>
             <div class="divider-vertical input-divider hidden" id="suffixDivider"></div>
             <span class="input-affix hidden" id="inputSuffix">meses</span>
           </div>
@@ -336,20 +344,20 @@
 
         <p class="modal-desc">
           O <strong>Planej.ai</strong> roda 100% no seu navegador. Sua chave
-          nunca é enviada para nenhum servidor nosso — ela é usada apenas para
+          nunca é enviada para nenhum servidor, ela é usada apenas para
           consultar diretamente o Google Gemini.
         </p>
 
         <div class="modal-field-group">
           <label for="apiKeyInput" class="modal-label">
-            Sua chave do Google AI Studio (AIza...)
+            Sua chave do Google AI Studio
           </label>
           <div class="input-wrapper modal-input-box">
             <input
               type="password"
               id="apiKeyInput"
               class="input-field"
-              placeholder="Cole sua chave AIzaSy..."
+              placeholder="Cole sua chave..."
               autocomplete="off"
             />
             <button
@@ -386,7 +394,7 @@
             <span>Carregar chave de arquivo (.txt)</span>
           </button>
           <a
-            href="[https://aistudio.google.com/apikey](https://aistudio.google.com/apikey)"
+            href="https://aistudio.google.com/apikey"
             target="_blank"
             rel="noopener noreferrer"
             class="modal-help-link"

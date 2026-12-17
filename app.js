@@ -118,6 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputPrefix = document.getElementById('inputPrefix');
   const prefixDivider = document.getElementById('prefixDivider');
   const inputSuffix = document.getElementById('inputSuffix');
+  const numberStepper = document.getElementById('numberStepper');  
   const suffixDivider = document.getElementById('suffixDivider');
   const btnStepBack = document.getElementById('btnStepBack');
   const btnStepNext = document.getElementById('btnStepNext');
@@ -432,6 +433,12 @@ document.addEventListener('DOMContentLoaded', () => {
       suffixDivider.classList.add('hidden');
     }
 
+    if (step.type === 'number') {
+      numberStepper?.classList.remove('hidden');
+    } else {
+      numberStepper?.classList.add('hidden');
+    }
+
     // Botão Voltar
     if (currentStepIndex === 0) {
       btnStepBack.classList.add('hidden');
@@ -481,6 +488,21 @@ document.addEventListener('DOMContentLoaded', () => {
     validateCurrentStepInput();
   });
 
+  document.getElementById('btnStepInc')?.addEventListener('click', () => {
+    const current = parseInt(stepInput.value, 10) || 0;
+    if (current < 120) {
+      stepInput.value = String(current + 1);
+      validateCurrentStepInput();
+    }
+  });
+
+  document.getElementById('btnStepDec')?.addEventListener('click', () => {
+    const current = parseInt(stepInput.value, 10) || 1;
+    if (current > 1) {
+      stepInput.value = String(current - 1);
+      validateCurrentStepInput();
+    }
+  });
   btnStepBack.addEventListener('click', () => {
     if (currentStepIndex > 0) {
       formData[FORM_STEPS[currentStepIndex].id] = stepInput.value.trim();
