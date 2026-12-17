@@ -18,7 +18,7 @@
 
 ## 📖 Sobre o Projeto
 
-O **Planej.ai** é um assistente de planejamento financeiro pessoal que ajuda você a entender, de forma visual e direta, se um objetivo financeiro cabe no seu bolso e no prazo desejado — além de permitir conversar com a IA para tirar dúvidas específicas sobre a própria simulação.
+O **Planej.ai** é um assistente de planejamento financeiro pessoal que ajuda você a entender, de forma visual e direta, se um objetivo financeiro cabe no seu bolso e no prazo desejado, além de permitir conversar com a IA para tirar dúvidas específicas sobre a própria simulação.
 
 > **Origem e refatoração:**  
 > A versão original foi desenvolvida em **React + TypeScript + Vite** durante um bootcamp da **DIO (Digital Innovation One)**. Esta versão foi totalmente reescrita em **HTML5, CSS3 e JavaScript puro (Vanilla JS)** com arquitetura 100% *client-side* (sem back-end e sem etapas de build), ideal para hospedagem gratuita no **GitHub Pages** ou **GitLab Pages**, adotando o modelo **BYOK (*Bring Your Own Key*)** para segurança das chaves de API.
