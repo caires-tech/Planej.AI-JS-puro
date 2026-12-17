@@ -130,6 +130,24 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  function renderStaticIcons() {
+    document.querySelectorAll('i[data-lucide]').forEach((el) => {
+      const iconName = el.getAttribute('data-lucide');
+      const svg = STEP_ICONS_SVG[iconName];
+      if (!svg) return;
+
+      el.innerHTML = svg;
+      el.removeAttribute('data-lucide');
+
+      const svgEl = el.querySelector('svg');
+      if (svgEl) {
+        svgEl.setAttribute('width', '16');
+        svgEl.setAttribute('height', '16');
+        svgEl.setAttribute('stroke', 'currentColor');
+      }
+    });
+  }
+
   // ========================================================================
   // 1. GERENCIAMENTO DE TEMA (Claro / Escuro)
   // ========================================================================
@@ -580,8 +598,12 @@ document.addEventListener('DOMContentLoaded', () => {
     const simulation = getSimulationById(simulationId);
     if (!simulation) return;
 
-    currentChatHistory = [];
-    if (aiChatMessages) aiChatMessages.innerHTML = '';
+    // Restaura o histórico do chat salvo nessa simulação (ou zera se for refresh forçado)
+    currentChatHistory = forceRefresh ? [] : (Array.isArray(simulation.chatHistory) ? [...simulation.chatHistory] : []);
+    if (aiChatMessages) {
+      aiChatMessages.innerHTML = '';
+      currentChatHistory.forEach((msg) => appendChatBubble(msg.role, msg.text));
+    }
 
     if (simulation.insight && !forceRefresh) {
       renderInsightContent(simulation.insight);
@@ -714,6 +736,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
     });
 
+    renderStaticIcons();
     refreshIcons();
   }
 
@@ -785,6 +808,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loadingBubble.textContent = reply;
         currentChatHistory.push({ role: 'user', text: question });
         currentChatHistory.push({ role: 'ai', text: reply });
+        updateSimulationRecord(activeSimulationId, { chatHistory: currentChatHistory });
       } catch (err) {
         loadingBubble.textContent =
           'Ops, não consegui responder agora. Tente novamente.';
@@ -800,5 +824,6 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   updateApiKeyBadge();
   initTheme();
+  renderStaticIcons()
   renderStep();
 });
