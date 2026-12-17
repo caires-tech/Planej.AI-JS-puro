@@ -95,6 +95,14 @@ document.addEventListener('DOMContentLoaded', () => {
   let formData = {};
   let activeSimulationId = null;
 
+  // Variáveis de estado do chat
+  const aiChatContainer = document.getElementById('aiChatContainer');
+  const aiChatMessages = document.getElementById('aiChatMessages');
+  const aiChatForm = document.getElementById('aiChatForm');
+  const aiChatInput = document.getElementById('aiChatInput');
+  const btnSendChat = document.getElementById('btnSendChat');
+  let currentChatHistory = [];
+
   // Referências de DOM
   const viewForm = document.getElementById('viewForm');
   const viewResults = document.getElementById('viewResults');
@@ -118,7 +126,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function refreshIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
-      refreshIcons();
+      lucide.createIcons();
     }
   }
 
@@ -495,7 +503,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('aiNoKeyState').classList.add('hidden');
     document.getElementById('aiErrorState').classList.add('hidden');
     document.getElementById('aiContentState').classList.add('hidden');
-
+    if (aiChatContainer) aiChatContainer.classList.add('hidden');
     if (stateName === 'loading') {
       document.getElementById('aiLoadingState').classList.remove('hidden');
     } else if (stateName === 'nokey') {
@@ -504,6 +512,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('aiErrorState').classList.remove('hidden');
     } else if (stateName === 'content') {
       document.getElementById('aiContentState').classList.remove('hidden');
+      if (aiChatContainer) aiChatContainer.classList.remove('hidden');
     }
   }
 
@@ -570,6 +579,9 @@ document.addEventListener('DOMContentLoaded', () => {
   async function loadInsightForSimulation(simulationId, forceRefresh = false) {
     const simulation = getSimulationById(simulationId);
     if (!simulation) return;
+
+    currentChatHistory = [];
+    if (aiChatMessages) aiChatMessages.innerHTML = '';
 
     if (simulation.insight && !forceRefresh) {
       renderInsightContent(simulation.insight);
@@ -730,6 +742,58 @@ document.addEventListener('DOMContentLoaded', () => {
       renderHistory();
     }
   });
+
+// ========================================================================
+  // 8. CHAT CONTEXTUAL SOBRE A SIMULAÇÃO
+  // ========================================================================
+  function appendChatBubble(role, text) {
+    const div = document.createElement('div');
+    div.className = `chat-bubble ${role}`;
+    div.textContent = text;
+    aiChatMessages.appendChild(div);
+    aiChatMessages.scrollTop = aiChatMessages.scrollHeight;
+    return div;
+  }
+
+  if (aiChatForm) {
+    aiChatForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const question = aiChatInput.value.trim();
+      if (!question) return;
+
+      const apiKey = getStoredApiKey();
+      if (!apiKey) {
+        openApiKeyModal();
+        return;
+      }
+
+      const simulation = getSimulationById(activeSimulationId);
+      if (!simulation) return;
+
+      aiChatInput.value = '';
+      btnSendChat.disabled = true;
+      appendChatBubble('user', question);
+      const loadingBubble = appendChatBubble('ai', 'Pensando...');
+
+      try {
+        const reply = await PlanejAI_Service.askFollowUp(
+          apiKey,
+          simulation,
+          currentChatHistory,
+          question
+        );
+        loadingBubble.textContent = reply;
+        currentChatHistory.push({ role: 'user', text: question });
+        currentChatHistory.push({ role: 'ai', text: reply });
+      } catch (err) {
+        loadingBubble.textContent =
+          'Ops, não consegui responder agora. Tente novamente.';
+      } finally {
+        btnSendChat.disabled = false;
+        aiChatInput.focus();
+      }
+    });
+  }
 
   // ========================================================================
   // INICIALIZAÇÃO

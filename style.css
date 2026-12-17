@@ -477,6 +477,64 @@ body {
   padding-right: 0.5rem;
 }
 
+/* Ajuste de altura para o chat caber sem quebrar o alinhamento */
+.ai-content-scroll {
+  max-height: 17.5rem;
+}
+
+.ai-chat-container {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.ai-chat-messages {
+  max-height: 7.5rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding-right: 0.25rem;
+}
+
+.chat-bubble {
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.75rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  max-width: 90%;
+}
+
+.chat-bubble.user {
+  align-self: flex-end;
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.chat-bubble.ai {
+  align-self: flex-start;
+  background-color: var(--secondary-button);
+  color: var(--foreground);
+  border: 1px solid var(--border);
+}
+
+.ai-chat-form {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-chat-input {
+  background-color: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.85rem;
+}
+
 .ai-section {
   margin-bottom: 1.15rem;
 }

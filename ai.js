@@ -184,10 +184,69 @@ Regras:
     );
   }
 
+async function askFollowUp(apiKey, simulation, chatHistory, userQuestion) {
+    const models = [
+      'gemini-3.5-flash-lite',
+      'gemini-3.8-flash',
+      'gemini-flash-latest',
+    ];
+
+    const contextPrompt = `
+Você é o assistente financeiro do Planej.ai. O usuário já recebeu um diagnóstico para a seguinte simulação:
+- Renda mensal: R$ ${simulation.income}
+- Custos fixos: R$ ${simulation.expenses}
+- Dívidas/parcelas: R$ ${simulation.debts}
+- Meta: ${simulation.goalName}
+- Valor da meta: R$ ${simulation.goalAmount}
+- Prazo: ${simulation.goalDeadline} meses
+
+Responda de forma clara, direta, amigável e prática (no máximo 3 frases curtas ou tópicos breves).
+
+Histórico da conversa:
+${chatHistory.map((m) => `${m.role === 'user' ? 'Usuário' : 'IA'}: ${m.text}`).join('\n')}
+
+Nova pergunta do usuário: ${userQuestion}
+    `.trim();
+
+    let lastError = null;
+    for (const modelName of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 30000);
+
+      try {
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: contextPrompt }] }],
+            generationConfig: { temperature: 0.7 },
+          }),
+        });
+        clearTimeout(timeoutId);
+
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
+
+        const data = await response.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return text.trim();
+      } catch (err) {
+        clearTimeout(timeoutId);
+        lastError = err;
+      }
+    }
+
+    throw lastError || new Error('Não foi possível obter resposta agora.');
+  }
+
   return {
     parseCurrency,
     formatBRL,
     calcMonthlySavings,
     getInsight,
+    askFollowUp,
   };
 })();

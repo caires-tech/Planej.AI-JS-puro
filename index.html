@@ -242,6 +242,22 @@
 
           <!-- Estado: Conteúdo Gerado -->
           <div id="aiContentState" class="ai-content-scroll hidden"></div>
+          <!-- Área de Chat Contextual -->
+          <div id="aiChatContainer" class="ai-chat-container hidden">
+            <div id="aiChatMessages" class="ai-chat-messages"></div>
+            <form id="aiChatForm" class="ai-chat-form">
+              <input
+                type="text"
+                id="aiChatInput"
+                class="input-field ai-chat-input"
+                placeholder="Tire dúvidas sobre essa simulação..."
+                autocomplete="off"
+              />
+              <button type="submit" id="btnSendChat" class="btn btn-primary btn-sm">
+                Enviar
+              </button>
+            </form>
+          </div>
         </div>
 
         <div class="results-side-column">
