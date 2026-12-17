@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Planej.Ai — Planejamento Financeiro Inteligente</title>
+    <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <!-- HEADER -->
+    <header class="header">
+      <nav class="header-nav">
+        <a href="#/" class="logo" id="logoLink">
+          <div class="logo-icon">
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
+              <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
+            </svg>
+          </div>
+          <span class="logo-text">
+            <span class="logo-muted">Planej</span><span class="logo-bold">.ai</span>
+          </span>
+        </a>
+
+        <div class="header-actions">
+          <button type="button" class="btn btn-secondary" id="btnNewSimulation">
+            <i data-lucide="trending-up"></i>
+            <span class="hide-mobile">Nova Simulação</span>
+          </button>
+
+          <button type="button" class="btn btn-ghost" id="btnHistory">
+            <i data-lucide="clock"></i>
+            <span class="hide-mobile">Histórico</span>
+          </button>
+
+          <button
+            type="button"
+            class="btn btn-ghost api-key-trigger"
+            id="btnOpenApiModal"
+            title="Configurar sua Chave API do Google Gemini"
+          >
+            <i data-lucide="key-round"></i>
+            <span class="hide-mobile" id="apiKeyStatusLabel">API Key</span>
+            <span class="status-dot" id="apiKeyDot"></span>
+          </button>
+
+          <div class="divider-vertical"></div>
+
+          <button
+            type="button"
+            class="btn btn-ghost btn-icon-only"
+            id="btnToggleTheme"
+            aria-label="Alternar tema claro ou escuro"
+          >
+            <i data-lucide="moon" id="themeIcon"></i>
+          </button>
+        </div>
+      </nav>
+    </header>
+
+    <!-- TELA 1: FORMULÁRIO DE SIMULAÇÃO -->
+    <main id="viewForm" class="container-narrow view-section">
+      <div class="hero-simulation">
+        <div class="hero-title-row">
+          <h1 class="hero-title">Vamos planejar seu futuro</h1>
+          <img
+            src="./assets/piggy-bank.png"
+            alt=""
+            aria-hidden="true"
+            class="hero-piggy"
+          />
+        </div>
+        <p class="hero-subtitle">
+          Responda algumas questões para ter insights financeiros personalizados.
+        </p>
+      </div>
+
+      <!-- Barra de Progresso -->
+      <div class="progress-wrapper">
+        <p class="progress-label" id="progressLabel">Passo 1 de 6</p>
+        <div class="progress-track">
+          <div
+            class="progress-fill"
+            id="progressFill"
+            role="progressbar"
+            aria-valuenow="1"
+            aria-valuemin="1"
+            aria-valuemax="6"
+            style="width: 16.66%"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Card da Etapa Atual -->
+      <div class="card step-card">
+        <div class="step-icon-box" id="stepIconBox">
+          <i data-lucide="piggy-bank" id="stepIcon"></i>
+        </div>
+        <h2 class="step-kicker" id="stepTitle">Renda mensal bruta</h2>
+        <h3 class="step-question" id="stepQuestion">
+          Quanto é depositado na sua conta todo mês (somando todas as fontes)?
+        </h3>
+
+        <form id="stepForm" class="step-form" novalidate>
+          <div class="input-wrapper">
+            <span class="input-affix" id="inputPrefix">R$</span>
+            <div class="divider-vertical input-divider" id="prefixDivider"></div>
+            <input
+              type="text"
+              id="stepInput"
+              class="input-field"
+              placeholder="ex: 5.000,00"
+              maxlength="12"
+              autocomplete="off"
+              required
+            />
+            <div class="divider-vertical input-divider hidden" id="suffixDivider"></div>
+            <span class="input-affix hidden" id="inputSuffix">meses</span>
+          </div>
+
+          <div class="step-actions">
+            <button
+              type="button"
+              class="btn btn-ghost step-btn-back hidden"
+              id="btnStepBack"
+            >
+              <i data-lucide="arrow-left"></i>
+              <span>Voltar</span>
+            </button>
+            <button
+              type="submit"
+              class="btn btn-primary step-btn-next"
+              id="btnStepNext"
+              disabled
+            >
+              <span id="btnNextLabel">Próximo</span>
+              <i data-lucide="arrow-right" id="btnNextIcon"></i>
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+
+    <!-- TELA 2: RESULTADOS DA SIMULAÇÃO -->
+    <main id="viewResults" class="container-wide view-section hidden">
+      <div class="page-hero">
+        <h1 class="page-title">Resultado da sua simulação</h1>
+        <p class="page-subtitle">
+          Com base no seu perfil financeiro e objetivos.
+        </p>
+      </div>
+
+      <!-- 3 Cards Superiores -->
+      <div class="results-top-grid">
+        <div class="card stat-card">
+          <div class="stat-header">
+            <i data-lucide="goal" class="stat-icon"></i>
+            <span class="stat-label">Custo da Meta</span>
+          </div>
+          <p class="stat-value" id="resGoalAmount">R$ 0,00</p>
+          <p class="stat-subtitle" id="resGoalName">-</p>
+        </div>
+
+        <div class="card stat-card">
+          <div class="stat-header">
+            <i data-lucide="calendar-clock" class="stat-icon"></i>
+            <span class="stat-label">Prazo</span>
+          </div>
+          <p class="stat-value" id="resGoalDeadline">0 meses</p>
+          <p class="stat-subtitle">Prazo para atingir a meta</p>
+        </div>
+
+        <div class="card stat-card stat-card-primary">
+          <div class="stat-header">
+            <i data-lucide="piggy-bank" class="stat-icon"></i>
+            <span class="stat-label">Economia mensal</span>
+          </div>
+          <p class="stat-value" id="resMonthlySavings">R$ 0,00</p>
+          <p class="stat-subtitle" id="resMonthlySavingsSub">
+            Saldo disponível por mês
+          </p>
+        </div>
+      </div>
+
+      <!-- Grid Inferior: IA à esquerda (2 colunas) + Dados financeiros à direita (1 coluna) -->
+      <div class="results-bottom-grid">
+        <div class="card ai-card">
+          <div class="ai-card-header">
+            <div class="stat-header" style="margin-bottom: 0">
+              <span>✨</span>
+              <span class="stat-label">Insight Financeiro Personalizado</span>
+            </div>
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              id="btnRegenerateInsight"
+              title="Gerar novamente com a IA"
+            >
+              <i data-lucide="refresh-cw"></i>
+              <span class="hide-mobile">Atualizar</span>
+            </button>
+          </div>
+
+          <!-- Estado: Carregando (Skeleton) -->
+          <div id="aiLoadingState" class="skeleton-container hidden">
+            <div class="skeleton-line w-40"></div>
+            <div class="skeleton-line w-100"></div>
+            <div class="skeleton-line w-90"></div>
+            <div class="skeleton-line w-45 mt-4"></div>
+            <div class="skeleton-line w-100"></div>
+            <div class="skeleton-line w-85"></div>
+            <div class="skeleton-line w-40 mt-4"></div>
+            <div class="skeleton-line w-95"></div>
+            <div class="skeleton-line w-80"></div>
+          </div>
+
+          <!-- Estado: Sem API Key -->
+          <div id="aiNoKeyState" class="ai-empty-state hidden">
+            <p class="ai-empty-title">🔑 Chave da API Gemini não configurada</p>
+            <p class="ai-empty-desc">
+              Para gerar o diagnóstico inteligente personalizado, informe sua
+              própria chave gratuita do Google AI Studio. Ela fica salva apenas
+              no seu navegador.
+            </p>
+            <button type="button" class="btn btn-primary" id="btnConfigureKeyFromResult">
+              <i data-lucide="key-round"></i>
+              <span>Configurar minha API Key</span>
+            </button>
+          </div>
+
+          <!-- Estado: Erro -->
+          <div id="aiErrorState" class="ai-empty-state hidden">
+            <p class="ai-error-text" id="aiErrorMessage">
+              ⚠️ Erro ao gerar o diagnóstico. Tente novamente.
+            </p>
+            <button type="button" class="btn btn-primary" id="btnRetryInsight">
+              <i data-lucide="refresh-cw"></i>
+              <span>Tentar novamente</span>
+            </button>
+          </div>
+
+          <!-- Estado: Conteúdo Gerado -->
+          <div id="aiContentState" class="ai-content-scroll hidden"></div>
+        </div>
+
+        <div class="results-side-column">
+          <div class="card stat-card">
+            <div class="stat-header">
+              <i data-lucide="wallet" class="stat-icon"></i>
+              <span class="stat-label">Renda mensal</span>
+            </div>
+            <p class="stat-value" id="resIncome">R$ 0,00</p>
+            <p class="stat-subtitle">Renda total bruta por mês</p>
+          </div>
+
+          <div class="card stat-card">
+            <div class="stat-header">
+              <i data-lucide="credit-card" class="stat-icon"></i>
+              <span class="stat-label">Custos Fixos de Vida</span>
+            </div>
+            <p class="stat-value" id="resExpenses">R$ 0,00</p>
+            <p class="stat-subtitle">Gastos essenciais por mês</p>
+          </div>
+
+          <div class="card stat-card">
+            <div class="stat-header">
+              <i data-lucide="landmark" class="stat-icon"></i>
+              <span class="stat-label">Dívidas / Parcelas</span>
+            </div>
+            <p class="stat-value" id="resDebts">R$ 0,00</p>
+            <p class="stat-subtitle">Valor comprometido em parcelas/depósito</p>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- TELA 3: HISTÓRICO DE SIMULAÇÕES -->
+    <main id="viewHistory" class="container-wide view-section hidden">
+      <div class="page-hero history-hero-row">
+        <div>
+          <h1 class="page-title">Histórico de simulações</h1>
+          <p class="page-subtitle">
+            Suas simulações salvas localmente neste navegador.
+          </p>
+        </div>
+        <button type="button" class="btn btn-secondary" id="btnClearHistory">
+          <i data-lucide="trash-2"></i>
+          <span>Limpar histórico</span>
+        </button>
+      </div>
+
+      <div id="historyList" class="history-grid"></div>
+      <div id="historyEmpty" class="card empty-history hidden">
+        <p>Você ainda não possui simulações salvas.</p>
+        <button type="button" class="btn btn-primary" id="btnStartFirstSim">
+          <i data-lucide="trending-up"></i>
+          <span>Fazer primeira simulação</span>
+        </button>
+      </div>
+    </main>
+
+    <!-- MODAL: CONFIGURAÇÃO DA API KEY (BYOK) -->
+    <div id="apiKeyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="card modal-card">
+        <div class="modal-header">
+          <div class="stat-header" style="margin-bottom: 0">
+            <i data-lucide="key-round" class="stat-icon"></i>
+            <span class="stat-label">Configurar API Key do Gemini</span>
+          </div>
+          <button
+            type="button"
+            class="btn btn-ghost btn-icon-only"
+            id="btnCloseApiModal"
+            aria-label="Fechar janela"
+          >
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+
+        <p class="modal-desc">
+          O <strong>Planej.ai</strong> roda 100% no seu navegador. Sua chave
+          nunca é enviada para nenhum servidor nosso — ela é usada apenas para
+          consultar diretamente o Google Gemini.
+        </p>
+
+        <div class="modal-field-group">
+          <label for="apiKeyInput" class="modal-label">
+            Sua chave do Google AI Studio (AIza...)
+          </label>
+          <div class="input-wrapper modal-input-box">
+            <input
+              type="password"
+              id="apiKeyInput"
+              class="input-field"
+              placeholder="Cole sua chave AIzaSy..."
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              class="btn btn-ghost btn-icon-only"
+              id="btnToggleKeyVisibility"
+              title="Mostrar ou ocultar chave"
+            >
+              <i data-lucide="eye" id="eyeIcon"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="modal-options">
+          <label class="radio-option">
+            <input type="radio" name="storageMode" value="local" checked />
+            <span>Salvar neste navegador (recomendado para uso contínuo)</span>
+          </label>
+          <label class="radio-option">
+            <input type="radio" name="storageMode" value="session" />
+            <span>Usar apenas nesta sessão (apaga ao fechar a aba)</span>
+          </label>
+        </div>
+
+        <div class="modal-file-import">
+          <input
+            type="file"
+            id="apiKeyFileInput"
+            accept=".txt,.key,.json"
+            class="hidden"
+          />
+          <button type="button" class="btn btn-secondary btn-sm" id="btnImportKeyFile">
+            <i data-lucide="file-text"></i>
+            <span>Carregar chave de arquivo (.txt)</span>
+          </button>
+          <a
+            href="[https://aistudio.google.com/apikey](https://aistudio.google.com/apikey)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="modal-help-link"
+          >
+            Obter chave gratuita ↗
+          </a>
+        </div>
+
+        <div class="modal-footer">
+          <button
+            type="button"
+            class="btn btn-ghost text-danger"
+            id="btnRemoveApiKey"
+          >
+            <i data-lucide="trash-2"></i>
+            <span>Remover chave</span>
+          </button>
+          <button type="button" class="btn btn-primary" id="btnSaveApiKey">
+            <i data-lucide="check"></i>
+            <span>Salvar e aplicar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script src="./ai.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
