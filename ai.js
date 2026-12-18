@@ -106,7 +106,7 @@ Regras:
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 45000); // 45s máx por modelo
+    const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s máx por modelo
 
     try {
       const response = await fetch(url, {
@@ -164,27 +164,35 @@ function formatFriendlyError(errorsByType) {
   }
 
 
-  async function getInsight(simulation, apiKey) {
+  const FALLBACK_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-flash-latest',
+  ];
+
+  async function getInsight(simulation, apiKey, onStatus = () => {}) {
     if (!apiKey || !apiKey.trim()) {
       throw new Error('Chave API do Gemini não informada.');
     }
 
+        onStatus('Executando cálculos financeiros...');
     const prompt = buildAIPrompt(simulation);
-    const models = [
-      'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-flash-latest',
-    ];
 
     const errorsByType = {
-      total: models.length,
+      total: FALLBACK_MODELS.length,
       quota: 0,
       highDemand: 0,
       auth: false,
     };
 
-    for (const model of models) {
+    for (let i = 0; i < FALLBACK_MODELS.length; i++) {
+      const model = FALLBACK_MODELS[i];
       try {
+        if (i === 0) {
+          onStatus(`Acionando API de IA (${model})...`);
+        } else {
+          onStatus(`Alternando para ${model}...`);
+        }
         console.log(`Tentando modelo: ${model}...`);
         return await requestModel(model, apiKey.trim(), prompt);
       } catch (err) {
@@ -196,23 +204,20 @@ function formatFriendlyError(errorsByType) {
         }
         if (err.status === 429) {
           errorsByType.quota += 1;
-          continue; // Cota esgotada neste modelo: tenta o próximo
+          onStatus('Cota atingida neste modelo, alternando...');
+          continue;
         }
         errorsByType.highDemand += 1;
+        onStatus('Modelo indisponível, alternando modelo...');
       }
     }
 
     throw new Error(formatFriendlyError(errorsByType));
-  }
+  } 
 
 async function askFollowUp(apiKey, simulation, chatHistory, userQuestion) {
-    const models = [
-      'gemini-3.5-flash-lite',
-      'gemini-3.8-flash',
-      'gemini-flash-latest',
-    ];
 
-    const contextPrompt = `
+  const contextPrompt = `
 Você é exclusivamente o assistente financeiro do Planej.ai.
 
 REGRAS DE SEGURANÇA E ESCOPO:
@@ -247,7 +252,7 @@ Nova pergunta do usuário: ${userQuestion}
       auth: false,
     };
 
-    for (const modelName of models) {
+    for (const modelName of FALLBACK_MODELS) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 30000);

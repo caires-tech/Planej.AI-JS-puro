@@ -538,12 +538,28 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   // 6. TELA DE RESULTADOS E RENDERIZAÇÃO DO INSIGHT
   // ========================================================================
+
+  const aiStatusIndicator = document.getElementById('aiStatusIndicator');
+  const aiStatusText = document.getElementById('aiStatusText');
+
+  function updateAIStatus(message) {
+    if (aiStatusText) aiStatusText.textContent = message;
+  }
+
   function setAIState(stateName) {
+    if (aiStatusIndicator) {
+      if (stateName === 'loading') {
+        aiStatusIndicator.classList.remove('hidden');
+      } else {
+        aiStatusIndicator.classList.add('hidden');
+      }
+    }
     document.getElementById('aiLoadingState').classList.add('hidden');
     document.getElementById('aiNoKeyState').classList.add('hidden');
     document.getElementById('aiErrorState').classList.add('hidden');
     document.getElementById('aiContentState').classList.add('hidden');
     if (aiChatContainer) aiChatContainer.classList.add('hidden');
+    
     if (stateName === 'loading') {
       document.getElementById('aiLoadingState').classList.remove('hidden');
     } else if (stateName === 'nokey') {
@@ -639,9 +655,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     setAIState('loading');
+    updateAIStatus('Iniciando análise...');
 
     try {
-      const insight = await PlanejAI_Service.getInsight(simulation, apiKey);
+      const insight = await PlanejAI_Service.getInsight(simulation, apiKey, (statusMsg) => updateAIStatus(statusMsg));
       updateSimulationRecord(simulationId, { insight });
       renderInsightContent(insight);
     } catch (err) {
