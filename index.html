@@ -1,39 +1,58 @@
+<!-- Declaração do tipo de documento (HTML5), garantindo renderização em modo padrão nos navegadores -->
 <!doctype html>
+<!-- Elemento raiz: define o idioma como Português do Brasil e inicia a aplicação no tema escuro (dark) -->
 <html lang="pt-BR" data-theme="dark">
   <head>
+    <!-- Define a codificação de caracteres UTF-8 (suporta acentos, cedilha e emojis) -->
     <meta charset="UTF-8" />
+    <!-- Garante responsividade em celulares e tablets, ajustando a escala à largura da tela -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Título exibido na aba do navegador -->
     <title>Planej.Ai — Planejamento Financeiro Inteligente</title>
+    <!-- Ícone (favicon) exibido na aba do navegador -->
     <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg" />
+    <!-- Importação da folha de estilos principal da aplicação -->
     <link rel="stylesheet" href="./style.css" />
   </head>
+
   <body>
-    <!-- HEADER -->
+    <!-- =======================================================================
+         CABEÇALHO GLOBAL (HEADER)
+         Permanece visível em todas as telas da aplicação (SPA em Vanilla JS)
+         ======================================================================= -->
     <header class="header">
       <nav class="header-nav">
+        <!-- Logo clicável: ao clicar, o app.js reinicia o fluxo para uma nova simulação -->
         <a href="#/" class="logo" id="logoLink">
           <div class="logo-icon">
+            <!-- Ícone vetorial (SVG inline) de carteira -->
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/>
               <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>
             </svg>
           </div>
+          <!-- Logotipo textual com contraste entre peso médio ("Planej") e negrito (".ai") -->
           <span class="logo-text">
             <span class="logo-muted">Planej</span><span class="logo-bold">.ai</span>
           </span>
         </a>
 
+        <!-- Ações de navegação e configurações no lado direito do cabeçalho -->
         <div class="header-actions">
+          <!-- Botão: inicia uma nova simulação zerando os dados em memória -->
           <button type="button" class="btn btn-secondary" id="btnNewSimulation">
             <i data-lucide="trending-up"></i>
+            <!-- .hide-mobile oculta o texto em telas pequenas, mantendo apenas o ícone -->
             <span class="hide-mobile">Nova Simulação</span>
           </button>
 
+          <!-- Botão: alterna para a Tela 3 (Histórico salvo no localStorage) -->
           <button type="button" class="btn btn-ghost" id="btnHistory">
             <i data-lucide="clock"></i>
             <span class="hide-mobile">Histórico</span>
           </button>
 
+          <!-- Botão: abre o modal de configuração da chave API do Google Gemini (BYOK) -->
           <button
             type="button"
             class="btn btn-ghost api-key-trigger"
@@ -42,11 +61,14 @@
           >
             <i data-lucide="key-round"></i>
             <span class="hide-mobile" id="apiKeyStatusLabel">API Key</span>
+            <!-- Bolinha indicadora de status: vermelha (sem chave) ou verde (chave ativa) -->
             <span class="status-dot" id="apiKeyDot"></span>
           </button>
 
+          <!-- Linha divisória vertical entre as ações de navegação e o botão de tema -->
           <div class="divider-vertical"></div>
 
+          <!-- Botão: alterna entre tema claro (light) e escuro (dark) -->
           <button
             type="button"
             class="btn btn-ghost btn-icon-only"
@@ -59,11 +81,16 @@
       </nav>
     </header>
 
-    <!-- TELA 1: FORMULÁRIO DE SIMULAÇÃO -->
+    <!-- =======================================================================
+         TELA 1: FORMULÁRIO INTERATIVO DE SIMULAÇÃO (6 ETAPAS)
+         Exibida por padrão ao carregar a página; ocultada via classe .hidden
+         ======================================================================= -->
     <main id="viewForm" class="container-narrow view-section">
+      <!-- Seção de apresentação (Hero) -->
       <div class="hero-simulation">
         <div class="hero-title-row">
           <h1 class="hero-title">Vamos planejar seu futuro</h1>
+          <!-- Imagem decorativa do cofrinho (aria-hidden="true" para leitores de tela ignorarem) -->
           <img
             src="./assets/piggy-bank.png"
             alt=""
@@ -76,10 +103,12 @@
         </p>
       </div>
 
-      <!-- Barra de Progresso -->
+      <!-- Barra de progresso das 6 etapas do questionário -->
       <div class="progress-wrapper">
+        <!-- Texto dinâmico atualizado pelo app.js (ex: "Passo 1 de 6") -->
         <p class="progress-label" id="progressLabel">Passo 1 de 6</p>
         <div class="progress-track">
+          <!-- Preenchimento visual com atributos ARIA para acessibilidade -->
           <div
             class="progress-fill"
             id="progressFill"
@@ -92,20 +121,28 @@
         </div>
       </div>
 
-      <!-- Card da Etapa Atual -->
+      <!-- Card dinâmico: seu conteúdo é atualizado a cada passo pelo app.js -->
       <div class="card step-card">
+        <!-- Caixa com o ícone correspondente à pergunta atual -->
         <div class="step-icon-box" id="stepIconBox">
           <i data-lucide="piggy-bank" id="stepIcon"></i>
         </div>
+        <!-- Título curto (categoria) da etapa atual -->
         <h2 class="step-kicker" id="stepTitle">Renda mensal bruta</h2>
+        <!-- Pergunta completa exibida ao usuário -->
         <h3 class="step-question" id="stepQuestion">
           Quanto é depositado na sua conta todo mês (somando todas as fontes)?
         </h3>
 
+        <!-- Formulário da etapa (novalidate desativa balões nativos para validação customizada via JS) -->
         <form id="stepForm" class="step-form" novalidate>
+          <!-- Wrapper que agrupa prefixo, campo de texto, stepper numérico e sufixo -->
           <div class="input-wrapper">
+            <!-- Prefixo monetário ("R$"), ocultado nas etapas que não são valores em reais -->
             <span class="input-affix" id="inputPrefix">R$</span>
             <div class="divider-vertical input-divider" id="prefixDivider"></div>
+
+            <!-- Campo de entrada principal (recebe máscara de moeda ou número conforme a etapa) -->
             <input
               type="text"
               id="stepInput"
@@ -115,6 +152,8 @@
               autocomplete="off"
               required
             />
+
+            <!-- Controles customizados (+ / -) de incremento/decremento, exibidos apenas no passo 6 (prazo) -->
             <div id="numberStepper" class="number-stepper hidden">
               <button type="button" id="btnStepInc" class="stepper-btn" aria-label="Aumentar meses">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 6l-8 10h16z"/></svg>
@@ -123,11 +162,15 @@
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M12 18l8-10H4z"/></svg>
               </button>
             </div>
+
+            <!-- Divisória e sufixo ("meses"), exibidos apenas na etapa de prazo desejado -->
             <div class="divider-vertical input-divider hidden" id="suffixDivider"></div>
             <span class="input-affix hidden" id="inputSuffix">meses</span>
           </div>
 
+          <!-- Botões de navegação entre as etapas do formulário -->
           <div class="step-actions">
+            <!-- Botão Voltar: ocultado na etapa 1 via classe .hidden -->
             <button
               type="button"
               class="btn btn-ghost step-btn-back hidden"
@@ -136,6 +179,7 @@
               <i data-lucide="arrow-left"></i>
               <span>Voltar</span>
             </button>
+            <!-- Botão Próximo / Gerar Simulação: permanece desabilitado até o campo ser válido -->
             <button
               type="submit"
               class="btn btn-primary step-btn-next"
@@ -150,8 +194,13 @@
       </div>
     </main>
 
-    <!-- TELA 2: RESULTADOS DA SIMULAÇÃO -->
+    <!-- =======================================================================
+         TELA 2: RESULTADOS DA SIMULAÇÃO E DIAGNÓSTICO POR IA
+         Inicia oculta (.hidden) e é exibida após concluir o formulário ou abrir
+         um item do histórico
+         ======================================================================= -->
     <main id="viewResults" class="container-wide view-section hidden">
+      <!-- Cabeçalho da página de resultados -->
       <div class="page-hero">
         <h1 class="page-title">Resultado da sua simulação</h1>
         <p class="page-subtitle">
@@ -159,8 +208,9 @@
         </p>
       </div>
 
-      <!-- 3 Cards Superiores -->
+      <!-- Grade superior com 3 cards de resumo principal (Meta, Prazo e Economia Mensal) -->
       <div class="results-top-grid">
+        <!-- Card 1: Custo total e nome da meta -->
         <div class="card stat-card">
           <div class="stat-header">
             <i data-lucide="goal" class="stat-icon"></i>
@@ -170,6 +220,7 @@
           <p class="stat-subtitle" id="resGoalName">-</p>
         </div>
 
+        <!-- Card 2: Prazo escolhido em meses -->
         <div class="card stat-card">
           <div class="stat-header">
             <i data-lucide="calendar-clock" class="stat-icon"></i>
@@ -179,6 +230,7 @@
           <p class="stat-subtitle">Prazo para atingir a meta</p>
         </div>
 
+        <!-- Card 3 (Destaque primário): Saldo livre calculado (Renda - Custos - Dívidas) -->
         <div class="card stat-card stat-card-primary">
           <div class="stat-header">
             <i data-lucide="piggy-bank" class="stat-icon"></i>
@@ -191,21 +243,24 @@
         </div>
       </div>
 
-      <!-- Grid Inferior: IA à esquerda (2 colunas) + Dados financeiros à direita (1 coluna) -->
+      <!-- Grade inferior: Diagnóstico da IA (2 colunas à esquerda) + Resumo financeiro (1 coluna à direita) -->
       <div class="results-bottom-grid">
+        <!-- Card principal de Inteligência Artificial (Insight + Chat contextual) -->
         <div class="card ai-card">
           <div class="ai-card-header">
+            <!-- Título do bloco de IA -->
             <div class="stat-header" style="margin-bottom: 0">
               <span>✨</span>
               <span class="stat-label">Insight Financeiro Personalizado</span>
             </div>
 
-            <!-- Indicador de status em tempo real -->
+            <!-- Indicador de status em tempo real (spinner animado + texto dinâmico de etapa) -->
             <div id="aiStatusIndicator" class="ai-status-indicator hidden">
               <span class="ai-spinner"></span>
               <span id="aiStatusText" class="ai-status-text">Iniciando análise...</span>
             </div>
 
+            <!-- Botão para forçar nova geração do diagnóstico na API do Gemini -->
             <button
               type="button"
               class="btn btn-ghost btn-sm"
@@ -217,7 +272,7 @@
             </button>
           </div>
 
-          <!-- Estado: Carregando (Skeleton) -->
+          <!-- ESTADO 1: Carregando (Skeleton screen com linhas animadas em shimmer) -->
           <div id="aiLoadingState" class="skeleton-container hidden">
             <div class="skeleton-line w-40"></div>
             <div class="skeleton-line w-100"></div>
@@ -230,7 +285,7 @@
             <div class="skeleton-line w-80"></div>
           </div>
 
-          <!-- Estado: Sem API Key -->
+          <!-- ESTADO 2: Sem API Key configurada -->
           <div id="aiNoKeyState" class="ai-empty-state hidden">
             <p class="ai-empty-title">🔑 Chave da API Gemini não configurada</p>
             <p class="ai-empty-desc">
@@ -238,13 +293,14 @@
               própria chave gratuita do Google AI Studio. Ela fica salva apenas
               no seu navegador.
             </p>
+            <!-- Atalho que abre diretamente o modal de configuração da chave -->
             <button type="button" class="btn btn-primary" id="btnConfigureKeyFromResult">
               <i data-lucide="key-round"></i>
               <span>Configurar minha API Key</span>
             </button>
           </div>
 
-          <!-- Estado: Erro -->
+          <!-- ESTADO 3: Erro de rede, cota ou indisponibilidade dos servidores -->
           <div id="aiErrorState" class="ai-empty-state hidden">
             <p class="ai-error-text" id="aiErrorMessage">
               ⚠️ Erro ao gerar o diagnóstico. Tente novamente.
@@ -255,11 +311,14 @@
             </button>
           </div>
 
-          <!-- Estado: Conteúdo Gerado -->
+          <!-- ESTADO 4: Conteúdo gerado (preenchido via innerHTML pelo app.js com rolagem própria) -->
           <div id="aiContentState" class="ai-content-scroll hidden"></div>
-          <!-- Área de Chat Contextual -->
+
+          <!-- Área de Chat Contextual: permite tirar dúvidas de acompanhamento sobre a simulação atual -->
           <div id="aiChatContainer" class="ai-chat-container hidden">
+            <!-- Lista rolável de bolhas de conversa (usuário e IA) -->
             <div id="aiChatMessages" class="ai-chat-messages"></div>
+            <!-- Formulário de envio de nova pergunta -->
             <form id="aiChatForm" class="ai-chat-form">
               <input
                 type="text"
@@ -275,7 +334,9 @@
           </div>
         </div>
 
+        <!-- Coluna lateral direita: detalhamento dos valores informados pelo usuário -->
         <div class="results-side-column">
+          <!-- Renda mensal bruta -->
           <div class="card stat-card">
             <div class="stat-header">
               <i data-lucide="wallet" class="stat-icon"></i>
@@ -285,6 +346,7 @@
             <p class="stat-subtitle">Renda total bruta por mês</p>
           </div>
 
+          <!-- Custos fixos essenciais -->
           <div class="card stat-card">
             <div class="stat-header">
               <i data-lucide="credit-card" class="stat-icon"></i>
@@ -294,6 +356,7 @@
             <p class="stat-subtitle">Gastos essenciais por mês</p>
           </div>
 
+          <!-- Dívidas e parcelas mensais -->
           <div class="card stat-card">
             <div class="stat-header">
               <i data-lucide="landmark" class="stat-icon"></i>
@@ -306,8 +369,12 @@
       </div>
     </main>
 
-    <!-- TELA 3: HISTÓRICO DE SIMULAÇÕES -->
+    <!-- =======================================================================
+         TELA 3: HISTÓRICO DE SIMULAÇÕES
+         Lista todas as simulações salvas no localStorage do navegador
+         ======================================================================= -->
     <main id="viewHistory" class="container-wide view-section hidden">
+      <!-- Cabeçalho do histórico + botão para apagar tudo -->
       <div class="page-hero history-hero-row">
         <div>
           <h1 class="page-title">Histórico de simulações</h1>
@@ -321,7 +388,10 @@
         </button>
       </div>
 
+      <!-- Grade responsiva onde os cards do histórico são inseridos dinamicamente -->
       <div id="historyList" class="history-grid"></div>
+
+      <!-- Estado vazio: exibido quando não há nenhuma simulação salva -->
       <div id="historyEmpty" class="card empty-history hidden">
         <p>Você ainda não possui simulações salvas.</p>
         <button type="button" class="btn btn-primary" id="btnStartFirstSim">
@@ -331,9 +401,14 @@
       </div>
     </main>
 
-    <!-- MODAL: CONFIGURAÇÃO DA API KEY (BYOK) -->
+    <!-- =======================================================================
+         MODAL: CONFIGURAÇÃO DA API KEY (BYOK — Bring Your Own Key)
+         Permite ao usuário informar, importar ou remover sua própria chave
+         do Google AI Studio sem depender de um servidor backend
+         ======================================================================= -->
     <div id="apiKeyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
       <div class="card modal-card">
+        <!-- Cabeçalho do modal com botão de fechar (X) -->
         <div class="modal-header">
           <div class="stat-header" style="margin-bottom: 0">
             <i data-lucide="key-round" class="stat-icon"></i>
@@ -349,12 +424,14 @@
           </button>
         </div>
 
+        <!-- Explicação de privacidade: execução 100% client-side -->
         <p class="modal-desc">
           O <strong>Planej.ai</strong> roda 100% no seu navegador. Sua chave
           nunca é enviada para nenhum servidor, ela é usada apenas para
           consultar diretamente o Google Gemini.
         </p>
 
+        <!-- Campo para colar a chave (inicia mascarado como password) -->
         <div class="modal-field-group">
           <label for="apiKeyInput" class="modal-label">
             Sua chave do Google AI Studio
@@ -367,6 +444,7 @@
               placeholder="Cole sua chave..."
               autocomplete="off"
             />
+            <!-- Botão olho: alterna exibição entre texto e senha -->
             <button
               type="button"
               class="btn btn-ghost btn-icon-only"
@@ -378,6 +456,7 @@
           </div>
         </div>
 
+        <!-- Opções de persistência: localStorage (permanente) ou sessionStorage (temporário) -->
         <div class="modal-options">
           <label class="radio-option">
             <input type="radio" name="storageMode" value="local" checked />
@@ -389,7 +468,9 @@
           </label>
         </div>
 
+        <!-- Importação da chave via arquivo local + link direto para criar chave gratuita -->
         <div class="modal-file-import">
+          <!-- Input de arquivo oculto, acionado programaticamente pelo botão abaixo -->
           <input
             type="file"
             id="apiKeyFileInput"
@@ -400,6 +481,7 @@
             <i data-lucide="file-text"></i>
             <span>Carregar chave de arquivo (.txt)</span>
           </button>
+          <!-- Link externo seguro (noopener noreferrer) para o Google AI Studio -->
           <a
             href="https://aistudio.google.com/apikey"
             target="_blank"
@@ -410,6 +492,7 @@
           </a>
         </div>
 
+        <!-- Rodapé do modal: ações de remover ou salvar a chave -->
         <div class="modal-footer">
           <button
             type="button"
@@ -427,6 +510,11 @@
       </div>
     </div>
 
+    <!-- =======================================================================
+         SCRIPTS DA APLICAÇÃO
+         A ordem importa: ai.js precisa carregar antes de app.js para que
+         o objeto global PlanejAI_Service esteja disponível
+         ======================================================================= -->
     <script src="./ai.js"></script>
     <script src="./app.js"></script>
   </body>

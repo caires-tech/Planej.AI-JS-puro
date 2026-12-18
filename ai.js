@@ -1,8 +1,21 @@
 /* ==========================================================================
    MÓDULO DE INTELIGÊNCIA ARTIFICIAL (Google Gemini Client-Side BYOK)
+   Responsável por:
+   - Converter e formatar valores monetários (BRL)
+   - Calcular a economia mensal da simulação
+   - Montar o prompt estruturado e enviar para a API do Google Gemini
+   - Gerenciar fallback automático entre modelos em caso de erro ou lentidão
+   - Operar o chat contextual de acompanhamento sobre a simulação
+   Padrão de arquitetura: IIFE (Immediately Invoked Function Expression) para
+   encapsular funções internas e expor apenas a API pública PlanejAI_Service.
    ========================================================================== */
 
 const PlanejAI_Service = (() => {
+  /* ------------------------------------------------------------------------
+     1. ESQUEMA JSON ESPERADO DA IA
+     Define a estrutura exata que o Gemini deve retornar para que o app.js
+     consiga renderizar cada seção do diagnóstico sem erros.
+     ------------------------------------------------------------------------ */
   const RESPONSE_SCHEMA = `{
   "feasibility": {
     "status": "viable" | "needs_adjustment" | "unfeasible",
@@ -25,19 +38,41 @@ const PlanejAI_Service = (() => {
   }
 }`;
 
+  /* ------------------------------------------------------------------------
+     2. LISTA DE MODELOS (FALLBACK AUTOMÁTICO)
+     Ordem de tentativa: se o primeiro falhar por alta demanda (503), cota
+     (429) ou tempo limite, o serviço tenta automaticamente o próximo.
+     ------------------------------------------------------------------------ */
+  const FALLBACK_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-flash-latest',
+  ];
+
+  /* ------------------------------------------------------------------------
+     3. UTILITÁRIOS DE MOEDA E CÁLCULO
+     ------------------------------------------------------------------------ */
+
+  /**
+   * Converte uma string monetária no formato brasileiro (ex: "1.500,50")
+   * ou um número para float válido em JavaScript (ex: 1500.5).
+   */
   function parseCurrency(value) {
     if (typeof value === 'number') return value;
     if (!value) return 0;
     return (
       parseFloat(
         String(value)
-          .replace(/\./g, '')
-          .replace(',', '.')
-          .replace(/[^\d.-]/g, '')
+          .replace(/\./g, '')       // Remove separadores de milhar (.)
+          .replace(',', '.')        // Troca vírgula decimal por ponto (.)
+          .replace(/[^\d.-]/g, '')  // Remove qualquer símbolo restante (ex: "R$")
       ) || 0
     );
   }
 
+  /**
+   * Formata um número JavaScript para o padrão monetário brasileiro (ex: "1.500,50").
+   */
   function formatBRL(num) {
     return num.toLocaleString('pt-BR', {
       minimumFractionDigits: 2,
@@ -45,6 +80,10 @@ const PlanejAI_Service = (() => {
     });
   }
 
+  /**
+   * Calcula quanto sobra por mês para o usuário:
+   * Economia Mensal = Renda Bruta - Custos Fixos - Dívidas/Parcelas.
+   */
   function calcMonthlySavings(simulation) {
     return (
       parseCurrency(simulation.income) -
@@ -53,12 +92,20 @@ const PlanejAI_Service = (() => {
     );
   }
 
+  /* ------------------------------------------------------------------------
+     4. CONSTRUÇÃO DO PROMPT E TRATAMENTO DE JSON
+     ------------------------------------------------------------------------ */
+
+  /**
+   * Realiza os pré-cálculos matemáticos da meta e monta o prompt instruindo
+   * o Gemini a responder como um educador financeiro em formato JSON estrito.
+   */
   function buildAIPrompt(simulation) {
     const { income, expenses, debts, goalName, goalAmount, goalDeadline } =
       simulation;
 
     const monthlySavings = calcMonthlySavings(simulation);
-    const deadlineMonths = Math.max(1, parseInt(goalDeadline, 10) || 1);
+    const deadlineMonths = Math.max(1, parseInt(goalDeadline, 10) || 1); // Garante mínimo de 1 mês
     const monthlySavingsNeeded = parseCurrency(goalAmount) / deadlineMonths;
     const balanceAfterGoal = monthlySavings - monthlySavingsNeeded;
 
@@ -94,6 +141,10 @@ Regras:
   - "unfeasible": saldo negativo superior a 20% do valor da economia mensal necessária`;
   }
 
+  /**
+   * Remove eventuais marcações Markdown de bloco de código (```json ... ```)
+   * caso o modelo ignore a instrução e envie o JSON envolvido por crases.
+   */
   function cleanJsonText(rawText) {
     return rawText
       .replace(/^```json\s*/i, '')
@@ -102,9 +153,18 @@ Regras:
       .trim();
   }
 
+  /* ------------------------------------------------------------------------
+     5. COMUNICAÇÃO HTTP COM A API DO GOOGLE GEMINI
+     ------------------------------------------------------------------------ */
+
+  /**
+   * Faz a requisição POST para um modelo específico do Gemini com timeout de 30s.
+   * Força a resposta em JSON através de responseMimeType: 'application/json'.
+   */
   async function requestModel(modelName, apiKey, prompt) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+    // AbortController permite cancelar a requisição caso demore demais
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s máx por modelo
 
@@ -124,6 +184,7 @@ Regras:
 
       clearTimeout(timeoutId);
 
+      // Trata erros HTTP (ex: 400 chave inválida, 429 cota, 503 sobrecarga)
       if (!response.ok) {
         let detail = `Erro HTTP ${response.status}`;
         try {
@@ -132,7 +193,7 @@ Regras:
         } catch (_) {}
 
         const err = new Error(detail);
-        err.status = response.status;
+        err.status = response.status; // Anexa o status HTTP ao erro para triagem no fallback
         throw err;
       }
 
@@ -140,6 +201,7 @@ Regras:
       const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
       if (!text) throw new Error('A IA retornou uma resposta vazia.');
 
+      // Limpa eventuais blocos Markdown e converte o texto em objeto JavaScript
       return JSON.parse(cleanJsonText(text));
     } catch (err) {
       clearTimeout(timeoutId);
@@ -150,7 +212,11 @@ Regras:
     }
   }
 
-function formatFriendlyError(errorsByType) {
+  /**
+   * Traduz os erros técnicos acumulados durante as tentativas em uma
+   * mensagem clara e amigável para o usuário final.
+   */
+  function formatFriendlyError(errorsByType) {
     if (errorsByType.auth) {
       return 'Sua API Key parece inválida ou sem permissão. Verifique a chave nas configurações.';
     }
@@ -163,21 +229,23 @@ function formatFriendlyError(errorsByType) {
     return 'Não foi possível conectar à IA agora. Verifique sua conexão e tente novamente.';
   }
 
+  /* ------------------------------------------------------------------------
+     6. MÉTODOS PRINCIPAIS (INSIGHT INICIAL E CHAT CONTEXTUAL)
+     ------------------------------------------------------------------------ */
 
-  const FALLBACK_MODELS = [
-    'gemini-3.5-flash-lite',
-    'gemini-3.8-flash',
-    'gemini-flash-latest',
-  ];
-
+  /**
+   * Gera o diagnóstico financeiro completo tentando os modelos de FALLBACK_MODELS
+   * em sequência e reportando o progresso em tempo real via callback onStatus().
+   */
   async function getInsight(simulation, apiKey, onStatus = () => {}) {
     if (!apiKey || !apiKey.trim()) {
       throw new Error('Chave API do Gemini não informada.');
     }
 
-        onStatus('Executando cálculos financeiros...');
+    onStatus('Executando cálculos financeiros...');
     const prompt = buildAIPrompt(simulation);
 
+    // Contadores para diagnosticar o motivo final caso todos os modelos falhem
     const errorsByType = {
       total: FALLBACK_MODELS.length,
       quota: 0,
@@ -198,26 +266,32 @@ function formatFriendlyError(errorsByType) {
       } catch (err) {
         console.warn(`Falha no modelo ${model}:`, err.message);
 
+        // Chave inválida ou sem permissão: interrompe o loop imediatamente
         if (err.status === 400 || err.status === 401 || err.status === 403) {
           errorsByType.auth = true;
-          break; // Chave inválida: para imediatamente
+          break;
         }
+        // Cota esgotada neste modelo: registra e tenta o próximo
         if (err.status === 429) {
           errorsByType.quota += 1;
           onStatus('Cota atingida neste modelo, alternando...');
           continue;
         }
+        // Alta demanda (503), erro interno (500) ou timeout: tenta o próximo
         errorsByType.highDemand += 1;
         onStatus('Modelo indisponível, alternando modelo...');
       }
     }
 
     throw new Error(formatFriendlyError(errorsByType));
-  } 
+  }
 
-async function askFollowUp(apiKey, simulation, chatHistory, userQuestion) {
-
-  const contextPrompt = `
+  /**
+   * Responde perguntas de acompanhamento no chat contextual mantendo os dados
+   * da simulação e o histórico da conversa no prompt (com regras de escopo e tom).
+   */
+  async function askFollowUp(apiKey, simulation, chatHistory, userQuestion) {
+    const contextPrompt = `
 Você é exclusivamente o assistente financeiro do Planej.ai.
 
 REGRAS DE SEGURANÇA E ESCOPO:
@@ -246,7 +320,7 @@ Nova pergunta do usuário: ${userQuestion}
     `.trim();
 
     const errorsByType = {
-      total: models.length,
+      total: FALLBACK_MODELS.length,
       quota: 0,
       highDemand: 0,
       auth: false,
@@ -255,7 +329,7 @@ Nova pergunta do usuário: ${userQuestion}
     for (const modelName of FALLBACK_MODELS) {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000);
+      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s máx por modelo
 
       try {
         const response = await fetch(url, {
@@ -300,6 +374,10 @@ Nova pergunta do usuário: ${userQuestion}
     throw new Error(formatFriendlyError(errorsByType));
   }
 
+  /* ------------------------------------------------------------------------
+     7. API PÚBLICA DO MÓDULO
+     Expõe apenas as funções que o app.js precisa acessar.
+     ------------------------------------------------------------------------ */
   return {
     parseCurrency,
     formatBRL,

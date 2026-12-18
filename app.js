@@ -1,13 +1,29 @@
 /* ==========================================================================
    CONTROLADOR PRINCIPAL DA APLICAÇÃO (Vanilla JS)
+   Responsável por:
+   - Gerenciar a navegação SPA entre as 3 telas (Formulário, Resultados, Histórico)
+   - Controlar o tema claro/escuro com persistência no localStorage
+   - Gerenciar a chave da API do Google Gemini (BYOK) via modal ou arquivo .txt
+   - Aplicar máscaras de moeda (BRL) e validações no formulário de 6 etapas
+   - Salvar, atualizar e excluir simulações no localStorage
+   - Renderizar o diagnóstico JSON retornado pela IA e o chat contextual
    ========================================================================== */
 
+// Aguarda o carregamento completo do DOM antes de buscar elementos ou anexar eventos
 document.addEventListener('DOMContentLoaded', () => {
+  /* ------------------------------------------------------------------------
+     0. CHAVES DE ARMAZENAMENTO (localStorage / sessionStorage)
+     Centraliza os nomes das chaves para evitar erros de digitação pelo código.
+     ------------------------------------------------------------------------ */
   const STORAGE_SIMULATIONS_KEY = 'simulation-data';
   const STORAGE_THEME_KEY = 'planejai-theme';
   const STORAGE_API_KEY = 'planejai-gemini-api-key';
 
-  // Definição exata das 6 etapas originais
+  /* ------------------------------------------------------------------------
+     DEFINIÇÃO DAS 6 ETAPAS DO FORMULÁRIO
+     Cada objeto configura dinamicamente o ícone, título, pergunta, máscara,
+     prefixo/sufixo e validação exibidos no card da Tela 1.
+     ------------------------------------------------------------------------ */
   const FORM_STEPS = [
     {
       id: 'income',
@@ -81,6 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
   ];
 
+  // Dicionário de ícones SVG inline (evita depender de carregamento externo para os ícones principais)
   const STEP_ICONS_SVG = {
     'piggy-bank': `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5c-1.5 0-2.8 1.4-3 2-3.5-1.5-11-.3-11 5 0 1.8 0 3 2 4.5V20h4v-2h3v2h4v-4c1-.5 1.7-1 2-2h2v-4h-2c0-1-.5-1.5-1-2V5z"/><path d="M2 9v1c0 1.1.9 2 2 2h1"/><path d="M16 11h.01"/></svg>`,
     'credit-card': `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>`,
@@ -88,14 +105,17 @@ document.addEventListener('DOMContentLoaded', () => {
     'goal': `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13V2l8 4-8 4"/><path d="M20.561 10.222a9 9 0 1 1-12.55-5.29"/><path d="M8.002 9.997a5 5 0 1 0 8.9 2.02"/></svg>`,
     'wallet': `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>`,
     'calendar-clock': `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 7.5V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.5"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h5"/><path d="M17.5 17.5 16 16.3V14"/><circle cx="16" cy="16" r="6"/></svg>`,
+    'trash-2': `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>`,
   };
-  
-  // Estado em memória
-  let currentStepIndex = 0;
-  let formData = {};
-  let activeSimulationId = null;
 
-  // Variáveis de estado do chat
+  /* ------------------------------------------------------------------------
+     ESTADO EM MEMÓRIA E REFERÊNCIAS DO DOM
+     ------------------------------------------------------------------------ */
+  let currentStepIndex = 0;      // Índice da etapa atual (0 a 5)
+  let formData = {};             // Respostas coletadas durante o preenchimento
+  let activeSimulationId = null; // ID da simulação aberta na Tela 2
+
+  // Elementos e histórico em memória do chat contextual
   const aiChatContainer = document.getElementById('aiChatContainer');
   const aiChatMessages = document.getElementById('aiChatMessages');
   const aiChatForm = document.getElementById('aiChatForm');
@@ -103,11 +123,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnSendChat = document.getElementById('btnSendChat');
   let currentChatHistory = [];
 
-  // Referências de DOM
+  // Containers principais (as 3 telas da aplicação)
   const viewForm = document.getElementById('viewForm');
   const viewResults = document.getElementById('viewResults');
   const viewHistory = document.getElementById('viewHistory');
 
+  // Elementos dinâmicos do formulário em etapas
   const progressLabel = document.getElementById('progressLabel');
   const progressFill = document.getElementById('progressFill');
   const stepIconBox = document.getElementById('stepIconBox');
@@ -118,19 +139,27 @@ document.addEventListener('DOMContentLoaded', () => {
   const inputPrefix = document.getElementById('inputPrefix');
   const prefixDivider = document.getElementById('prefixDivider');
   const inputSuffix = document.getElementById('inputSuffix');
-  const numberStepper = document.getElementById('numberStepper');  
+  const numberStepper = document.getElementById('numberStepper');
   const suffixDivider = document.getElementById('suffixDivider');
   const btnStepBack = document.getElementById('btnStepBack');
   const btnStepNext = document.getElementById('btnStepNext');
   const btnNextLabel = document.getElementById('btnNextLabel');
   const btnNextIcon = document.getElementById('btnNextIcon');
 
+  /**
+   * Aciona a biblioteca Lucide (se estiver carregada) para transformar
+   * tags <i data-lucide="..."> em ícones SVG.
+   */
   function refreshIcons() {
     if (typeof lucide !== 'undefined' && typeof lucide.createIcons === 'function') {
       lucide.createIcons();
     }
   }
 
+  /**
+   * Substitui tags <i data-lucide="..."> cujos ícones existam em STEP_ICONS_SVG
+   * diretamente pelo SVG inline correspondente.
+   */
   function renderStaticIcons() {
     document.querySelectorAll('i[data-lucide]').forEach((el) => {
       const iconName = el.getAttribute('data-lucide');
@@ -152,6 +181,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   // 1. GERENCIAMENTO DE TEMA (Claro / Escuro)
   // ========================================================================
+
+  /**
+   * Aplica o tema no atributo data-theme do <html>, salva a escolha no
+   * localStorage e atualiza o ícone do botão de alternância no cabeçalho.
+   */
   function applyTheme(theme) {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem(STORAGE_THEME_KEY, theme);
@@ -165,6 +199,10 @@ document.addEventListener('DOMContentLoaded', () => {
     btnToggle.style.fontSize = '1.1rem';
   }
 
+  /**
+   * Inicializa o tema usando a preferência salva anteriormente ou, na primeira
+   * visita, respeitando o tema do sistema operacional do usuário.
+   */
   function initTheme() {
     const saved = localStorage.getItem(STORAGE_THEME_KEY);
     if (saved === 'dark' || saved === 'light') {
@@ -177,14 +215,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  // Evento de clique no botão de alternância de tema
   document.getElementById('btnToggleTheme').addEventListener('click', () => {
     const current = document.documentElement.getAttribute('data-theme');
     applyTheme(current === 'light' ? 'dark' : 'light');
   });
 
   // ========================================================================
-  // 2. GERENCIAMENTO DA CHAVE DE API (BYOK)
+  // 2. GERENCIAMENTO DA CHAVE DE API (BYOK — Bring Your Own Key)
   // ========================================================================
+
+  /**
+   * Recupera a API Key dando prioridade ao sessionStorage (sessão temporária)
+   * e depois ao localStorage (persistência contínua).
+   */
   function getStoredApiKey() {
     return (
       sessionStorage.getItem(STORAGE_API_KEY) ||
@@ -193,6 +237,9 @@ document.addEventListener('DOMContentLoaded', () => {
     );
   }
 
+  /**
+   * Atualiza o texto e a bolinha colorida de status da chave no cabeçalho.
+   */
   function updateApiKeyBadge() {
     const key = getStoredApiKey();
     const dot = document.getElementById('apiKeyDot');
@@ -211,6 +258,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const apiKeyInput = document.getElementById('apiKeyInput');
   const apiKeyFileInput = document.getElementById('apiKeyFileInput');
 
+  /**
+   * Abre o modal de configuração já preenchido com a chave atual (mascarada)
+   * e marca o rádio correspondente ao modo de armazenamento em uso.
+   */
   function openApiKeyModal() {
     const existingKey = getStoredApiKey();
     apiKeyInput.value = existingKey;
@@ -229,10 +280,14 @@ document.addEventListener('DOMContentLoaded', () => {
     apiKeyInput.focus();
   }
 
+  /**
+   * Fecha o modal ocultando o backdrop.
+   */
   function closeApiKeyModal() {
     apiKeyModal.classList.add('hidden');
   }
 
+  // Botões que abrem ou fecham o modal
   document
     .getElementById('btnOpenApiModal')
     .addEventListener('click', openApiKeyModal);
@@ -243,10 +298,12 @@ document.addEventListener('DOMContentLoaded', () => {
     .getElementById('btnConfigureKeyFromResult')
     .addEventListener('click', openApiKeyModal);
 
+  // Permite fechar o modal clicando fora da caixa (no fundo escuro)
   apiKeyModal.addEventListener('click', (e) => {
     if (e.target === apiKeyModal) closeApiKeyModal();
   });
 
+  // Alterna a visibilidade da chave entre texto oculto (password) e legível (text)
   document
     .getElementById('btnToggleKeyVisibility')
     .addEventListener('click', () => {
@@ -257,10 +314,12 @@ document.addEventListener('DOMContentLoaded', () => {
       refreshIcons();
     });
 
+  // Aciona o input de arquivo oculto ao clicar em "Carregar chave de arquivo"
   document.getElementById('btnImportKeyFile').addEventListener('click', () => {
     apiKeyFileInput.click();
   });
 
+  // Lê o arquivo selecionado (.txt/.key/.json) e extrai a chave do Gemini
   apiKeyFileInput.addEventListener('change', (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -268,7 +327,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const reader = new FileReader();
     reader.onload = (event) => {
       const content = String(event.target?.result || '').trim();
-      // Extrai a chave mesmo se o arquivo tiver texto extra ou JSON
+      // Extrai a chave mesmo se o arquivo tiver texto extra ou estrutura JSON
       const match = content.match(/AIza[0-9A-Za-z\-_]{30,}/);
       apiKeyInput.value = match ? match[0] : content;
       apiKeyFileInput.value = '';
@@ -276,12 +335,14 @@ document.addEventListener('DOMContentLoaded', () => {
     reader.readAsText(file);
   });
 
+  // Salva a chave no armazenamento escolhido (local ou session) e aplica imediatamente
   document.getElementById('btnSaveApiKey').addEventListener('click', () => {
     const key = apiKeyInput.value.trim();
     const mode = document.querySelector(
       'input[name="storageMode"]:checked'
     )?.value;
 
+    // Limpa ambos antes de salvar para evitar conflito entre local e session
     localStorage.removeItem(STORAGE_API_KEY);
     sessionStorage.removeItem(STORAGE_API_KEY);
 
@@ -296,12 +357,13 @@ document.addEventListener('DOMContentLoaded', () => {
     updateApiKeyBadge();
     closeApiKeyModal();
 
-    // Se estiver na tela de resultados sem insight gerado, dispara automaticamente
+    // Se o usuário já estiver na tela de resultados, gera o insight automaticamente
     if (!viewResults.classList.contains('hidden') && activeSimulationId && key) {
       loadInsightForSimulation(activeSimulationId, true);
     }
   });
 
+  // Remove a chave salva de ambos os armazenamentos
   document.getElementById('btnRemoveApiKey').addEventListener('click', () => {
     localStorage.removeItem(STORAGE_API_KEY);
     sessionStorage.removeItem(STORAGE_API_KEY);
@@ -311,8 +373,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // ========================================================================
-  // 3. PERSISTÊNCIA DAS SIMULAÇÕES (LocalStorage)
+  // 3. PERSISTÊNCIA DAS SIMULAÇÕES (localStorage)
   // ========================================================================
+
+  /**
+   * Retorna todas as simulações salvas em um array (ou vazio se não houver / der erro).
+   */
   function getAllSimulations() {
     try {
       const raw = localStorage.getItem(STORAGE_SIMULATIONS_KEY);
@@ -322,6 +388,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  /**
+   * Cria um registro único com ID e data ISO, salva no localStorage e retorna o ID.
+   */
   function saveNewSimulation(data) {
     const id =
       typeof crypto !== 'undefined' && crypto.randomUUID
@@ -339,10 +408,16 @@ document.addEventListener('DOMContentLoaded', () => {
     return id;
   }
 
+  /**
+   * Busca uma simulação específica pelo ID.
+   */
   function getSimulationById(id) {
     return getAllSimulations().find((item) => item.id === id) || null;
   }
 
+  /**
+   * Atualiza campos específicos (ex: insight ou chatHistory) de uma simulação salva.
+   */
   function updateSimulationRecord(id, updatedFields) {
     const list = getAllSimulations();
     const updated = list.map((item) =>
@@ -351,14 +426,22 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem(STORAGE_SIMULATIONS_KEY, JSON.stringify(updated));
   }
 
+  /**
+   * Exclui uma simulação específica do localStorage pelo ID.
+   */
   function deleteSimulationById(id) {
     const list = getAllSimulations().filter((item) => item.id !== id);
     localStorage.setItem(STORAGE_SIMULATIONS_KEY, JSON.stringify(list));
   }
 
   // ========================================================================
-  // 4. MÁSCARA DE MOEDA E NAVEGAÇÃO ENTRE TELAS
+  // 4. MÁSCARA DE MOEDA E NAVEGAÇÃO ENTRE TELAS (SPA)
   // ========================================================================
+
+  /**
+   * Formata dígitos digitados pelo usuário em moeda brasileira em tempo real
+   * (ex: "150000" -> "1.500,00").
+   */
   function formatCurrencyMask(value) {
     const digits = String(value).replace(/\D/g, '');
     if (!digits) return '';
@@ -372,6 +455,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  /**
+   * Oculta todas as telas e exibe apenas a tela solicitada, rolando para o topo.
+   */
   function switchView(targetView) {
     viewForm.classList.add('hidden');
     viewResults.classList.add('hidden');
@@ -383,21 +469,28 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   // 5. FORMULÁRIO EM 6 ETAPAS
   // ========================================================================
+
+  /**
+   * Atualiza o card do formulário com os dados, máscara, ícone, prefixo/sufixo
+   * e estado dos botões correspondentes ao índice currentStepIndex.
+   */
   function renderStep() {
     const step = FORM_STEPS[currentStepIndex];
     const total = FORM_STEPS.length;
     const currentNumber = currentStepIndex + 1;
 
+    // Atualiza texto e largura da barra de progresso
     progressLabel.textContent = `Passo ${currentNumber} de ${total}`;
     const percent = (currentNumber / total) * 100;
     progressFill.style.width = `${percent}%`;
     progressFill.setAttribute('aria-valuenow', String(currentNumber));
 
+    // Atualiza cabeçalho visual da etapa
     stepIconBox.innerHTML = STEP_ICONS_SVG[step.icon] || STEP_ICONS_SVG['wallet'];
     stepTitle.textContent = step.title;
     stepQuestion.textContent = step.question;
 
-    // Configuração do input
+    // Configura propriedades do input conforme o tipo da etapa
     stepInput.value = formData[step.id] || '';
     stepInput.placeholder = step.placeholder;
     stepInput.maxLength = step.maxLength;
@@ -405,6 +498,7 @@ document.addEventListener('DOMContentLoaded', () => {
     stepInput.inputMode =
       step.type === 'currency' || step.type === 'number' ? 'numeric' : 'text';
 
+    // Define limites de 1 a 120 meses apenas na etapa numérica (prazo)
     if (step.type === 'number') {
       stepInput.min = '1';
       stepInput.max = '120';
@@ -413,7 +507,7 @@ document.addEventListener('DOMContentLoaded', () => {
       stepInput.removeAttribute('max');
     }
 
-    // Prefixo R$
+    // Exibe ou oculta prefixo ("R$")
     if (step.prefix) {
       inputPrefix.textContent = step.prefix;
       inputPrefix.classList.remove('hidden');
@@ -423,7 +517,7 @@ document.addEventListener('DOMContentLoaded', () => {
       prefixDivider.classList.add('hidden');
     }
 
-    // Sufixo meses
+    // Exibe ou oculta sufixo ("meses")
     if (step.suffix) {
       inputSuffix.textContent = step.suffix;
       inputSuffix.classList.remove('hidden');
@@ -433,20 +527,21 @@ document.addEventListener('DOMContentLoaded', () => {
       suffixDivider.classList.add('hidden');
     }
 
+    // Exibe os botões customizados (+ / -) apenas na etapa de prazo
     if (step.type === 'number') {
       numberStepper?.classList.remove('hidden');
     } else {
       numberStepper?.classList.add('hidden');
     }
 
-    // Botão Voltar
+    // Oculta o botão Voltar no primeiro passo
     if (currentStepIndex === 0) {
       btnStepBack.classList.add('hidden');
     } else {
       btnStepBack.classList.remove('hidden');
     }
 
-    // Botão Próximo / Gerar Simulação
+    // No último passo troca o texto do botão para "Gerar simulação ✨"
     if (step.submitLabel) {
       btnNextLabel.textContent = step.submitLabel;
       btnNextIcon.classList.add('hidden');
@@ -460,6 +555,9 @@ document.addEventListener('DOMContentLoaded', () => {
     stepInput.focus();
   }
 
+  /**
+   * Valida o valor atual e habilita ou desabilita o botão "Próximo / Gerar".
+   */
   function validateCurrentStepInput() {
     const step = FORM_STEPS[currentStepIndex];
     const val = stepInput.value.trim();
@@ -480,6 +578,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return true;
   }
 
+  // Aplica máscara monetária enquanto o usuário digita e revalida o campo
   stepInput.addEventListener('input', (e) => {
     const step = FORM_STEPS[currentStepIndex];
     if (step.type === 'currency') {
@@ -488,6 +587,7 @@ document.addEventListener('DOMContentLoaded', () => {
     validateCurrentStepInput();
   });
 
+  // Botão "+" do stepper numérico (aumenta o prazo até o máximo de 120 meses)
   document.getElementById('btnStepInc')?.addEventListener('click', () => {
     const current = parseInt(stepInput.value, 10) || 0;
     if (current < 120) {
@@ -496,6 +596,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Botão "-" do stepper numérico (diminui o prazo até o mínimo de 1 mês)
   document.getElementById('btnStepDec')?.addEventListener('click', () => {
     const current = parseInt(stepInput.value, 10) || 1;
     if (current > 1) {
@@ -503,6 +604,8 @@ document.addEventListener('DOMContentLoaded', () => {
       validateCurrentStepInput();
     }
   });
+
+  // Salva o valor digitado e retorna para a etapa anterior
   btnStepBack.addEventListener('click', () => {
     if (currentStepIndex > 0) {
       formData[FORM_STEPS[currentStepIndex].id] = stepInput.value.trim();
@@ -511,6 +614,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  // Avança para a próxima etapa ou, na última, salva a simulação e abre os resultados
   stepForm.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!validateCurrentStepInput()) return;
@@ -527,6 +631,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
+  /**
+   * Reinicia todo o estado do formulário e leva o usuário para o Passo 1.
+   */
   function startNewSimulation() {
     currentStepIndex = 0;
     formData = {};
@@ -536,16 +643,23 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ========================================================================
-  // 6. TELA DE RESULTADOS E RENDERIZAÇÃO DO INSIGHT
+  // 6. TELA DE RESULTADOS E RENDERIZAÇÃO DO INSIGHT DA IA
   // ========================================================================
 
   const aiStatusIndicator = document.getElementById('aiStatusIndicator');
   const aiStatusText = document.getElementById('aiStatusText');
 
+  /**
+   * Atualiza o texto dinâmico ao lado do spinner enquanto a IA processa.
+   */
   function updateAIStatus(message) {
     if (aiStatusText) aiStatusText.textContent = message;
   }
 
+  /**
+   * Alterna qual estado visual do card de IA está visível:
+   * 'loading' (skeleton + spinner), 'nokey', 'error' ou 'content' (insight + chat).
+   */
   function setAIState(stateName) {
     if (aiStatusIndicator) {
       if (stateName === 'loading') {
@@ -554,12 +668,13 @@ document.addEventListener('DOMContentLoaded', () => {
         aiStatusIndicator.classList.add('hidden');
       }
     }
+
     document.getElementById('aiLoadingState').classList.add('hidden');
     document.getElementById('aiNoKeyState').classList.add('hidden');
     document.getElementById('aiErrorState').classList.add('hidden');
     document.getElementById('aiContentState').classList.add('hidden');
     if (aiChatContainer) aiChatContainer.classList.add('hidden');
-    
+
     if (stateName === 'loading') {
       document.getElementById('aiLoadingState').classList.remove('hidden');
     } else if (stateName === 'nokey') {
@@ -572,12 +687,20 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  /**
+   * Escapa caracteres especiais HTML para evitar injeção de código (XSS)
+   * ao exibir textos vindos do usuário ou da API da IA.
+   */
   function escapeHTML(str) {
     const div = document.createElement('div');
     div.textContent = str ?? '';
     return div.innerHTML;
   }
 
+  /**
+   * Monta o HTML estruturado com as 6 seções do JSON retornado pelo Gemini
+   * e exibe o card de conteúdo junto com a área de chat contextual.
+   */
   function renderInsightContent(insight) {
     const container = document.getElementById('aiContentState');
     const statusMap = {
@@ -632,17 +755,26 @@ document.addEventListener('DOMContentLoaded', () => {
     setAIState('content');
   }
 
+  /**
+   * Carrega o insight salvo em cache (localStorage) ou faz uma nova chamada
+   * à API do Gemini via PlanejAI_Service.getInsight().
+   */
   async function loadInsightForSimulation(simulationId, forceRefresh = false) {
     const simulation = getSimulationById(simulationId);
     if (!simulation) return;
 
     // Restaura o histórico do chat salvo nessa simulação (ou zera se for refresh forçado)
-    currentChatHistory = forceRefresh ? [] : (Array.isArray(simulation.chatHistory) ? [...simulation.chatHistory] : []);
+    currentChatHistory = forceRefresh
+      ? []
+      : Array.isArray(simulation.chatHistory)
+        ? [...simulation.chatHistory]
+        : [];
     if (aiChatMessages) {
       aiChatMessages.innerHTML = '';
       currentChatHistory.forEach((msg) => appendChatBubble(msg.role, msg.text));
     }
 
+    // Se já houver insight salvo e não for atualização forçada, exibe instantaneamente
     if (simulation.insight && !forceRefresh) {
       renderInsightContent(simulation.insight);
       return;
@@ -658,7 +790,11 @@ document.addEventListener('DOMContentLoaded', () => {
     updateAIStatus('Iniciando análise...');
 
     try {
-      const insight = await PlanejAI_Service.getInsight(simulation, apiKey, (statusMsg) => updateAIStatus(statusMsg));
+      const insight = await PlanejAI_Service.getInsight(
+        simulation,
+        apiKey,
+        (statusMsg) => updateAIStatus(statusMsg)
+      );
       updateSimulationRecord(simulationId, { insight });
       renderInsightContent(insight);
     } catch (err) {
@@ -668,6 +804,10 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
+  /**
+   * Preenche os cards numéricos da Tela 2 com os dados da simulação selecionada
+   * e dispara o carregamento do diagnóstico por IA.
+   */
   function openSimulationResults(id) {
     const data = getSimulationById(id);
     if (!data) {
@@ -698,6 +838,7 @@ document.addEventListener('DOMContentLoaded', () => {
     loadInsightForSimulation(id, false);
   }
 
+  // Botão "Atualizar" no cabeçalho do card de IA
   document
     .getElementById('btnRegenerateInsight')
     .addEventListener('click', () => {
@@ -706,6 +847,7 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
 
+  // Botão "Tentar novamente" exibido no estado de erro
   document.getElementById('btnRetryInsight').addEventListener('click', () => {
     if (activeSimulationId) {
       loadInsightForSimulation(activeSimulationId, true);
@@ -715,6 +857,11 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================================
   // 7. TELA DE HISTÓRICO
   // ========================================================================
+
+  /**
+   * Renderiza a lista de simulações salvas (da mais recente para a mais antiga)
+   * ou exibe o estado vazio caso não exista nenhum registro.
+   */
   function renderHistory() {
     const list = getAllSimulations().slice().reverse();
     const grid = document.getElementById('historyList');
@@ -762,12 +909,14 @@ document.addEventListener('DOMContentLoaded', () => {
       })
       .join('');
 
+    // Eventos dos botões "Ver resultado" de cada card
     grid.querySelectorAll('[data-open-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         openSimulationResults(btn.getAttribute('data-open-id'));
       });
     });
 
+    // Eventos dos botões de exclusão individual
     grid.querySelectorAll('[data-delete-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         deleteSimulationById(btn.getAttribute('data-delete-id'));
@@ -779,7 +928,7 @@ document.addEventListener('DOMContentLoaded', () => {
     refreshIcons();
   }
 
-  // Navegação do Header
+  // Navegação global do cabeçalho e botões de atalho
   document.getElementById('logoLink').addEventListener('click', (e) => {
     e.preventDefault();
     startNewSimulation();
@@ -805,9 +954,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   });
 
-// ========================================================================
+  // ========================================================================
   // 8. CHAT CONTEXTUAL SOBRE A SIMULAÇÃO
   // ========================================================================
+
+  /**
+   * Adiciona uma nova bolha de mensagem ('user' ou 'ai') na área de chat e
+   * faz a rolagem automática para o final da conversa.
+   */
   function appendChatBubble(role, text) {
     const div = document.createElement('div');
     div.className = `chat-bubble ${role}`;
@@ -817,6 +971,7 @@ document.addEventListener('DOMContentLoaded', () => {
     return div;
   }
 
+  // Envio de novas perguntas sobre a simulação atual
   if (aiChatForm) {
     aiChatForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -847,6 +1002,7 @@ document.addEventListener('DOMContentLoaded', () => {
         loadingBubble.textContent = reply;
         currentChatHistory.push({ role: 'user', text: question });
         currentChatHistory.push({ role: 'ai', text: reply });
+        // Persiste o histórico do chat junto à simulação no localStorage
         updateSimulationRecord(activeSimulationId, { chatHistory: currentChatHistory });
       } catch (err) {
         loadingBubble.textContent =
@@ -859,10 +1015,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // ========================================================================
-  // INICIALIZAÇÃO
+  // INICIALIZAÇÃO DA APLICAÇÃO
+  // Executa a configuração inicial ao carregar a página.
   // ========================================================================
   updateApiKeyBadge();
   initTheme();
-  renderStaticIcons()
+  renderStaticIcons();
   renderStep();
 });

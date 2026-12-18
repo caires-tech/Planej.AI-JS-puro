@@ -53,6 +53,7 @@ O **Planej.ai** é um assistente de planejamento financeiro pessoal que ajuda vo
 
 - **Simulação Guiada em 6 Etapas:** Coleta intuitiva de renda mensal bruta, custos fixos de vida, dívidas/parcelas, nome da meta, valor do objetivo e prazo desejado (em meses), com máscaras monetárias automáticas em Real (`R$`) e seletor numérico customizado no tema da interface.
 - **Cálculo Financeiro Automático:** Calcula instantaneamente o saldo mensal disponível (`Renda - Custos Fixos - Dívidas`), o valor mensal necessário para atingir a meta e a folga ou déficit no orçamento.
+- **Indicador de Status em Tempo Real:** Durante o carregamento da análise, o cabeçalho do insight exibe um *spinner* animado e mensagens dinâmicas informando exatamente o que o sistema está executando (ex.: *Iniciando análise...*, *Executando cálculos financeiros...*, *Acionando API de IA...* ou *Alternando para modelo de fallback...*).
 - **Diagnóstico Inteligente com IA (Google Gemini):** Analisa o perfil financeiro e retorna um plano estruturado com:
   - 🎯 **Viabilidade da Meta** (*Meta viável no prazo*, *Ajuste necessário* ou *Meta inviável no prazo*)
   - 💰 **Diagnóstico Financeiro** (análise do comprometimento da renda)
@@ -74,8 +75,8 @@ O **Planej.ai** é um assistente de planejamento financeiro pessoal que ajuda vo
 ## 🛠️ Tecnologias e Arquitetura
 
 - **HTML5 Semântico** — Estrutura de views (`Formulário`, `Resultados`, `Histórico`) e modal de configuração de chave.
-- **CSS3 Moderno** — Design system com CSS Variables, Flexbox, CSS Grid, animações de *skeleton loading*, responsividade e estilização customizada de scrollbars e controles numéricos.
-- **JavaScript (ES6+ Vanilla JS)** — Zero dependências externas ou bundlers. Utiliza Fetch API, `AbortController` (timeouts), Web Storage API e FileReader API (importação de chave via `.txt`).
+- **CSS3 Moderno** — Design system com CSS Variables, Flexbox, CSS Grid, animações de *skeleton loading*, *spinner* e indicador de status em tempo real, responsividade e estilização customizada de scrollbars e controles numéricos.
+- **JavaScript (ES6+ Vanilla JS)** — Zero dependências externas ou bundlers. Utiliza Fetch API, `AbortController` (timeouts), Web Storage API, FileReader API (importação de chave via `.txt`) e callbacks de status (`onStatus`) para feedback em tempo real na interface.
 - **SVGs Nativos** — Ícones embutidos diretamente na aplicação (sem chamadas externas que gerem erros de rede).
 - **Google Gemini API** — Geração estruturada em JSON e respostas conversacionais com fallback automático de modelos.
 
