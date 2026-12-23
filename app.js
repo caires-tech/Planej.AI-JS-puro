@@ -478,6 +478,27 @@ document.addEventListener('DOMContentLoaded', () => {
     const step = FORM_STEPS[currentStepIndex];
     const total = FORM_STEPS.length;
     const currentNumber = currentStepIndex + 1;
+    
+    // Verifica se o tipo de teclado/input mudou em relação à etapa anterior
+    const nextType = step.type === 'number' ? 'number' : 'text';
+    const nextInputMode =
+      step.type === 'currency' || step.type === 'number' ? 'numeric' : 'text';
+
+    const keyboardChanged =
+      stepInput.type !== nextType || stepInput.inputMode !== nextInputMode;
+
+    if (keyboardChanged) {
+      // Remove o foco do campo atual para sinalizar o fechamento do teclado anterior
+      stepInput.blur();
+    }
+
+    // Configura propriedades do input conforme o tipo da etapa
+    stepInput.value = formData[step.id] || '';
+    stepInput.placeholder = step.placeholder;
+    stepInput.maxLength = step.maxLength;
+    stepInput.type = nextType;
+    stepInput.inputMode = nextInputMode;
+
 
     // Atualiza texto e largura da barra de progresso
     progressLabel.textContent = `Passo ${currentNumber} de ${total}`;
